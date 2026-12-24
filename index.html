@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="th" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal & Family Finance Dashboard · Ekkarat</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Prompt & Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'Sarabun', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              emerald: '#10B981',
+              rose: '#EF4444',
+              indigo: '#3B82F6',
+              slate: '#64748B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+
+  <style>
+    body {
+      font-family: 'Prompt', 'Sarabun', sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.45);
+    }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors duration-200 min-h-screen antialiased">
+
+
+  <!-- Toast / Status Notification Banner (Replaces alert()) -->
+  <div id="toastBanner" class="fixed bottom-4 right-4 z-50 hidden max-w-sm rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 shadow-lg border border-slate-700 text-sm flex items-center gap-2.5 transition-all">
+    <i data-lucide="info" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toastMessage">อัปเดตข้อมูลเรียบร้อยแล้ว</span>
+  </div>
+
+
+  <!-- Top Navigation & Control Header -->
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Brand Title & Sync Status -->
+        <div class="flex items-start sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+              <i data-lucide="wallet" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                  Personal &amp; Family Finance Dashboard · Ekkarat
+                </h1>
+                <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                  <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                  <span id="syncStatusText">ยังไม่เชื่อมต่อ Supabase</span>
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                ภาพรวมสินทรัพย์สุทธิ งบดุล ทุกบัญชี และกระแสเงินสดรับ–จ่ายจริง (Supabase Live Sync)
+              </p>
+            </div>
+          </div>
+
+
+          <!-- Mobile Theme & Refresh Quick Actions -->
+          <div class="flex items-center gap-1.5 lg:hidden">
+            <button onclick="openFinanceCfgModal()" title="ตั้งค่า Supabase" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"><i data-lucide="settings" class="w-4 h-4"></i></button>
+            <button id="refreshBtnMobile" onclick="syncSupabaseData(true)" title="รีเฟรชข้อมูลจาก Supabase" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+            <button onclick="toggleTheme()" title="สลับโหมดสว่าง/มืด" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">
+              <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+              <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+            </button>
+          </div>
+        </div>
+
+
+        <!-- Global Controls: Internal Transfer Toggle + Refresh & Theme -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <!-- Internal Transfer Toggle Switch -->
+          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 cursor-pointer select-none">
+            <input id="hideTransfersToggle" type="checkbox" checked onchange="onToggleTransfers()" class="sr-only peer" />
+            <div class="relative w-9 h-5 bg-slate-300 dark:bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+            <span class="text-xs font-medium text-slate-700 dark:text-slate-200">
+              ซ่อนรายการโอนระหว่างบัญชี <span id="transferAmountBadge" class="text-slate-500 dark:text-slate-400 tabular-nums">(0 ฿)</span>
+            </span>
+          </label>
+
+
+          <!-- Desktop Refresh & Theme Toggle -->
+          <div class="hidden lg:flex items-center gap-1.5">
+            <button onclick="openFinanceCfgModal()" title="ตั้งค่า Supabase" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-xs"><i data-lucide="settings" class="w-3.5 h-3.5 text-slate-500"></i><span>ตั้งค่า</span></button>
+            <button id="refreshBtnDesktop" onclick="syncSupabaseData(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-xs">
+              <i id="refreshIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-500"></i>
+              <span>Refresh Data</span>
+            </button>
+            <button onclick="toggleTheme()" title="สลับโหมดสว่าง/มืด" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">
+              <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+              <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- Flexible Time Period Filter Bar (4 Modes + Dynamic Sub-Selectors + Active Range Badge) -->
+      <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Mode Selector Pills -->
+          <div class="inline-flex flex-wrap rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200/80 dark:border-slate-700">
+            <button data-mode="all" onclick="setPeriodMode('all')" class="period-mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs">
+              ทั้งหมด (All Time)
+            </button>
+            <button data-mode="month" onclick="setPeriodMode('month')" class="period-mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+              รายเดือน
+            </button>
+            <button data-mode="year" onclick="setPeriodMode('year')" class="period-mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+              รายปี
+            </button>
+            <button data-mode="custom" onclick="setPeriodMode('custom')" class="period-mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+              ช่วงเวลาที่กำหนด
+            </button>
+          </div>
+
+
+          <!-- Sub-Control: Monthly Dropdown -->
+          <div id="monthControlWrap" class="hidden items-center gap-1.5">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-500"></i>
+            <select id="monthSelect" onchange="onSubPeriodChange()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40 shadow-xs">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+
+
+          <!-- Sub-Control: Yearly Dropdown -->
+          <div id="yearControlWrap" class="hidden items-center gap-1.5">
+            <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-blue-500"></i>
+            <select id="yearSelect" onchange="onSubPeriodChange()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40 shadow-xs">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+
+
+          <!-- Sub-Control: Custom Date Range + Quick Presets + Reset -->
+          <div id="customControlWrap" class="hidden flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+              <span class="text-[11px] text-slate-400">ตั้งแต่</span>
+              <input id="startDate" type="date" onchange="onCustomDateChange()" class="bg-transparent text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none tabular-nums" />
+              <span class="text-[11px] text-slate-400">ถึง</span>
+              <input id="endDate" type="date" onchange="onCustomDateChange()" class="bg-transparent text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none tabular-nums" />
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <button onclick="applyQuickPreset('7d')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/60 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/70 dark:border-slate-700 transition">
+                7 วันล่าสุด
+              </button>
+              <button onclick="applyQuickPreset('30d')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/60 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/70 dark:border-slate-700 transition">
+                30 วันล่าสุด
+              </button>
+              <button onclick="applyQuickPreset('thisMonth')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/60 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/70 dark:border-slate-700 transition">
+                เดือนนี้
+              </button>
+              <button onclick="applyQuickPreset('q4')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/60 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/70 dark:border-slate-700 transition">
+                ไตรมาส 4 (ต.ค.-ธ.ค.)
+              </button>
+              <button onclick="applyQuickPreset('full2026')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/60 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/70 dark:border-slate-700 transition">
+                ทั้งปี 2569
+              </button>
+              <button onclick="resetPeriodFilter()" title="รีเซ็ตช่วงเวลา" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-[11px] font-medium text-rose-600 dark:text-rose-400 border border-rose-200/70 dark:border-rose-800/60 transition">
+                <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                <span>รีเซ็ต</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- Active Date Range Badge -->
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/50 text-xs font-medium text-blue-700 dark:text-blue-300 self-start xl:self-auto">
+          <i data-lucide="filter" class="w-3.5 h-3.5 text-blue-500 shrink-0"></i>
+          <span id="activeRangeBadgeText" class="tabular-nums">ช่วงข้อมูล: 1 ม.ค. 2026 – 14 ธ.ค. 2026 (ทั้งหมด)</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- Main Z-Pattern Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+
+    <!-- TOP ZONE: 4 KPI Summary Cards -->
+    <section aria-label="สรุปตัวชี้วัดทางการเงินหลัก" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- KPI 1: Net Worth -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 shadow-xs relative overflow-hidden">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">สินทรัพย์สุทธิ (Net Worth)</span>
+          <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span id="kpiNetWorth" class="text-2xl sm:text-[26px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">4,555,690.35</span>
+          <span class="text-xs font-medium text-slate-400">บาท</span>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-xs">
+          <span id="kpiAssetDebtRatio" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-medium">
+            อัตราส่วนสินทรัพย์/หนี้ 9.8x
+          </span>
+          <span class="text-slate-400">ทุกบัญชีรวม</span>
+        </div>
+      </div>
+
+
+      <!-- KPI 2: Total Assets -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 shadow-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">สินทรัพย์รวม (Total Assets)</span>
+          <span class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <i data-lucide="trending-up" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span id="kpiTotalAssets" class="text-2xl sm:text-[26px] font-bold text-slate-900 dark:text-white tabular-nums tracking-tight">5,075,974.98</span>
+          <span class="text-xs font-medium text-slate-400">บาท</span>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>ลงทุน/PVD <strong id="kpiInvestPct" class="text-blue-600 dark:text-blue-400 font-semibold">98.0%</strong></span>
+          <span>เงินฝาก <strong id="kpiCashPct" class="text-emerald-600 dark:text-emerald-400 font-semibold">2.0%</strong></span>
+        </div>
+      </div>
+
+
+      <!-- KPI 3: Total Liabilities -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 shadow-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">หนี้สินรวม (Total Liabilities)</span>
+          <span class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+            <i data-lucide="credit-card" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span id="kpiTotalLiabilities" class="text-2xl sm:text-[26px] font-bold text-rose-600 dark:text-rose-400 tabular-nums tracking-tight">-520,284.63</span>
+          <span class="text-xs font-medium text-slate-400">บาท</span>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>บ้าน <strong id="kpiMortgageVal" class="text-slate-700 dark:text-slate-300 font-semibold">494,483 ฿</strong></span>
+          <span>บัตรเครดิต <strong id="kpiCardVal" class="text-rose-600 dark:text-rose-400 font-semibold">25,801 ฿</strong></span>
+        </div>
+      </div>
+
+
+      <!-- KPI 4: Real Expense & Net Cash Flow Badge -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 shadow-xs">
+        <div class="flex items-center justify-between">
+          <span id="kpiExpenseLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">รายจ่ายจริง (ทั้งหมด)</span>
+          <span class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span id="kpiRealExpense" class="text-2xl sm:text-[26px] font-bold text-slate-900 dark:text-white tabular-nums tracking-tight">1,331,312.03</span>
+          <span class="text-xs font-medium text-slate-400">บาท</span>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between gap-2 text-xs">
+          <span class="text-slate-500 dark:text-slate-400 truncate">รายรับ: <strong id="kpiRealIncome" class="text-emerald-600 dark:text-emerald-400 tabular-nums">220,198.01 ฿</strong></span>
+          <span id="kpiNetCashFlowBadge" class="inline-flex items-center px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-medium tabular-nums shrink-0">
+            สุทธิ -1,111,114 ฿
+          </span>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- MIDDLE ZONE ROW 1: Asset Allocation Donut + Daily/Monthly Cash Flow Trend -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Asset Allocation Donut Chart (4 Categories <= 5 Guardrail) -->
+      <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 shadow-xs flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">สัดส่วนสินทรัพย์รวม (Asset Allocation)</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">แบ่งตามประเภทสินทรัพย์ 4 กลุ่มหลัก (หน่วย: บาท / %)</p>
+            </div>
+            <span id="assetMillionBadge" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-xs font-semibold tabular-nums">
+              5.08 ลบ.
+            </span>
+          </div>
+
+
+          <div class="relative h-56 my-4 flex items-center justify-center">
+            <canvas id="assetDonutChart"></canvas>
+            <!-- Center Label -->
+            <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span class="text-[11px] font-medium text-slate-400">สินทรัพย์รวม</span>
+              <span id="donutCenterTotal" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white tabular-nums">5,075,975 ฿</span>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- Custom Semantic Legend Table -->
+        <div id="assetLegendList" class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+
+      <!-- Cash Flow Trend Chart -->
+      <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 shadow-xs flex flex-col justify-between">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+          <div>
+            <h2 id="cashFlowChartTitle" class="text-base font-bold text-slate-900 dark:text-white">กระแสเงินสดรายรับ–รายจ่ายรายเดือน (ปี 2026)</h2>
+            <p id="cashFlowChartSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">เปรียบเทียบรายรับ (เขียว) และรายจ่ายจริงรายเดือน (แดง) · หน่วย: บาท (THB)</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span>รายรับ (บาท)
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span class="w-2.5 h-2.5 rounded-xs bg-rose-500"></span>รายจ่าย (บาท)
+            </span>
+          </div>
+        </div>
+
+
+        <div class="relative h-72 w-full">
+          <canvas id="dailyCashFlowChart"></canvas>
+        </div>
+
+
+        <div id="cashFlowInsightFooter" class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+
+    <!-- MIDDLE ZONE ROW 2: Top Expense Categories Horizontal Bar Chart -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 shadow-xs">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">โครงสร้างรายจ่ายแยกตามหมวดหมู่ (Top Expense Categories)</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">เรียงลำดับจากมากไปน้อย (หน่วย: บาท / THB) · สลับมุมมองเพื่อวิเคราะห์ค่าใช้จ่ายประจำวันทั้งปีได้ชัดเจน</p>
+        </div>
+
+
+        <!-- Toggle between All Projects vs Daily Living Expenses -->
+        <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200/80 dark:border-slate-700 self-start md:self-auto">
+          <button id="expViewAllBtn" onclick="setExpenseViewMode('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs">
+            รวมโครงการบ้าน/โซลาร์เซล
+          </button>
+          <button id="expViewDailyBtn" onclick="setExpenseViewMode('daily')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+            ค่าใช้จ่ายประจำวัน (ไม่รวมบ้าน/โซลาร์เซล)
+          </button>
+        </div>
+      </div>
+
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-8 relative h-80 w-full">
+          <canvas id="categoryBarChart"></canvas>
+        </div>
+
+
+        <!-- Category Quick Breakdown Highlight Panel -->
+        <div class="lg:col-span-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl p-4 border border-slate-200/70 dark:border-slate-700/70 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">สรุปสัดส่วนหมวดหมู่</span>
+            <span id="catPanelTotalBadge" class="text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums">1,331,312.03 ฿</span>
+          </div>
+          <div id="categoryHighlightList" class="space-y-2.5 max-h-60 overflow-y-auto pr-1 text-xs">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- BOTTOM ZONE: Granular Balance Sheet & Searchable Paginated Transactions -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      <!-- (A) All 16 Accounts Balance Sheet Table -->
+      <div class="xl:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 shadow-xs overflow-hidden flex flex-col">
+        <div class="p-5 border-b border-slate-100 dark:border-slate-800 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">งบดุลแยกตามบัญชี (ทุกบัญชี)</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">จัดกลุ่มสินทรัพย์ (11 บัญชี) และหนี้สิน (5 บัญชี) · หน่วย: บาท</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold tabular-nums shrink-0">
+              ทุกบัญชี
+            </span>
+          </div>
+          <!-- Baseline Anchor Calculation Note -->
+          <div class="flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-800/50 text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
+            <i data-lucide="anchor" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
+            <span>ยอดคงเหลือคำนวณจากยอดฐาน ณ 11 พ.ย. 2569 + รายการตั้งแต่ 11 พ.ย. เป็นต้นไป (รองรับรายการใหม่ในอนาคตอัตโนมัติ)</span>
+          </div>
+        </div>
+
+
+        <div class="overflow-x-auto flex-1">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                <th class="py-2.5 px-4 font-semibold">ชื่อบัญชี / กลุ่ม</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">ตั้งต้น ณ 11 พ.ย.</th>
+                <th class="py-2.5 px-4 font-semibold text-right whitespace-nowrap">ยอดคงเหลือปัจจุบัน (฿)</th>
+              </tr>
+            </thead>
+            <tbody id="accountsTableBody" class="divide-y divide-slate-100 dark:divide-slate-800">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+
+      <!-- (B) Searchable & Paginated Recent Transactions Table -->
+      <div class="xl:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 shadow-xs overflow-hidden flex flex-col">
+        <div class="p-5 border-b border-slate-100 dark:border-slate-800 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">รายการธุรกรรมทั้งหมด (Transactions)</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">ค้นหาและกรองรายการทั้งปี 2569 (ม.ค. – ธ.ค. 2026) · แสดงหน้าละ 50 รายการ</p>
+            </div>
+            <button onclick="exportTransactionsCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-xs self-start sm:self-auto">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Export CSV</span>
+            </button>
+          </div>
+
+
+          <!-- Search & Filter Inputs -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <div class="sm:col-span-4 relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="txSearchInput" type="text" oninput="onTxFilterChange()" placeholder="ค้นหารายการ, หมายเหตุ, ยอด..." class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
+            </div>
+            <div class="sm:col-span-3">
+              <select id="txTypeFilter" onchange="onTxFilterChange()" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                <option value="ALL">ทุกประเภท (All Types)</option>
+                <option value="รายรับ">รายรับ (Income)</option>
+                <option value="รายจ่าย">รายจ่าย (Expense)</option>
+                <option value="โอนระหว่างบัญชี">โอนระหว่างบัญชี</option>
+              </select>
+            </div>
+            <div class="sm:col-span-3">
+              <select id="txCategoryFilter" onchange="onTxFilterChange()" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                <option value="ALL">ทุกหมวดหมู่ (All)</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <select id="txAccountFilter" onchange="onTxFilterChange()" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                <option value="ALL">ทุกบัญชี</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+
+        <div class="overflow-x-auto flex-1 max-h-[540px] overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+              <tr>
+                <th class="py-2.5 px-4 font-semibold">วันที่</th>
+                <th class="py-2.5 px-3 font-semibold">รายการ</th>
+                <th class="py-2.5 px-3 font-semibold">หมวดหมู่</th>
+                <th class="py-2.5 px-3 font-semibold">บัญชี</th>
+                <th class="py-2.5 px-4 font-semibold text-right">จำนวนเงิน (฿)</th>
+              </tr>
+            </thead>
+            <tbody id="transactionsTableBody" class="divide-y divide-slate-100 dark:divide-slate-800">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+
+
+        <!-- Pagination & Summary Footer -->
+        <div class="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="txCountSummary">แสดง 1–50 จาก 1,864 รายการ</span>
+            <span class="hidden sm:inline text-slate-300 dark:text-slate-600">|</span>
+            <span id="txFilteredTotal" class="font-semibold text-slate-700 dark:text-slate-300 tabular-nums"></span>
+          </div>
+          <div class="flex items-center gap-1.5 self-end sm:self-auto">
+            <button id="txPrevPageBtn" onclick="changeTxPage(-1)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none transition font-medium">
+              <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+              <span>ก่อนหน้า</span>
+            </button>
+            <span id="txPageIndicator" class="px-2 font-semibold text-slate-700 dark:text-slate-200 tabular-nums">หน้า 1 / 1</span>
+            <button id="txNextPageBtn" onclick="changeTxPage(1)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none transition font-medium">
+              <span>ถัดไป</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+  </main>
+
+
+  <script>
+    // =========================================================================
+    // 1. SUPABASE CONFIGURATION & VERIFIED SNAPSHOT DATA (FULL YEAR 2026)
+    // =========================================================================
+    const FINANCE_SB_CFG_KEY = "finance_dashboard_supabase_cfg_v1";
+    const DEFAULT_SUPABASE_URL = "https://bopmxaeijkqywojdbeyo.supabase.co";
+    function loadFinanceCfg() {
+      try {
+        const raw = localStorage.getItem(FINANCE_SB_CFG_KEY);
+        if (!raw) return { url: DEFAULT_SUPABASE_URL, key: "" };
+        const parsed = JSON.parse(raw);
+        return { url: (parsed.url || DEFAULT_SUPABASE_URL).replace(/\/+$/, ""), key: parsed.key || "" };
+      } catch { return { url: DEFAULT_SUPABASE_URL, key: "" }; }
+    }
+    function saveFinanceCfg(cfg) {
+      try { localStorage.setItem(FINANCE_SB_CFG_KEY, JSON.stringify(cfg)); } catch {}
+    }
+    let financeCfg = loadFinanceCfg();
+    let SUPABASE_URL = financeCfg.url;
+    let SUPABASE_ANON_KEY = financeCfg.key;
+
+
+    // Baseline anchor date: starting_balance in finance_accounts reflects balances as of 2026-11-11
+    const BALANCE_ANCHOR_DATE = "2026-11-11";
+
+
+    const SNAPSHOT_ACCOUNTS = [
+      // [Approach A] Personal account balances removed from public repository.
+    ];
+
+
+    // Full-Year 2026 Monthly Summary Snapshot (Jan 1 – Dec 14, 2026 · 1,864 rows)
+    const SNAPSHOT_MONTHLY_CASHFLOW = [];
+
+
+    const SNAPSHOT_CATEGORY_EXPENSES = [];
+
+
+    const SNAPSHOT_DAILY_CASHFLOW = [];
+
+
+    const SNAPSHOT_TRANSACTIONS = [
+      // [Approach A] Personal transactions removed from public repository.
+    ];
+
+
+    const THAI_MONTHS_FULL = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+    const THAI_MONTHS_SHORT = [
+      'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+      'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+    ];
+
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      accounts: JSON.parse(JSON.stringify(SNAPSHOT_ACCOUNTS)),
+      categoryExpenses: JSON.parse(JSON.stringify(SNAPSHOT_CATEGORY_EXPENSES)),
+      dailyCashFlow: JSON.parse(JSON.stringify(SNAPSHOT_DAILY_CASHFLOW)),
+      monthlyCashFlow: JSON.parse(JSON.stringify(SNAPSHOT_MONTHLY_CASHFLOW)),
+      transactions: JSON.parse(JSON.stringify(SNAPSHOT_TRANSACTIONS)),
+      periodMode: 'all',       // 'all' | 'month' | 'year' | 'custom'
+      selectedMonth: '2026-12',
+      selectedYear: '2026',
+      customStart: '2026-01-01',
+      customEnd: '2026-12-14',
+      hideTransfers: true,     // true by default
+      expenseViewMode: 'all',  // 'all' | 'daily' (excludes โซลาร์เซล & ปรับปรุงบ้าน)
+      txPage: 1,
+      txPageSize: 50,
+      isLiveSynced: false,
+      charts: {
+        assetDonut: null,
+        dailyCashFlow: null,
+        categoryBar: null
+      }
+    };
+
+
+    // =========================================================================
+    // 3. FORMATTING & DATE RANGE HELPERS
+    // =========================================================================
+    const fmtTHB = (num) => {
+      const val = Number(num) || 0;
+      return val.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+
+
+    const fmtCompactTHB = (num) => {
+      const val = Number(num) || 0;
+      return Math.round(val).toLocaleString('th-TH');
+    };
+
+
+    function formatThaiDateShort(isoDate) {
+      if (!isoDate || isoDate.length < 10) return isoDate || '';
+      const [y, m, d] = isoDate.slice(0, 10).split('-');
+      const monthIdx = Math.max(0, Math.min(11, parseInt(m, 10) - 1));
+      return `${parseInt(d, 10)} ${THAI_MONTHS_SHORT[monthIdx]} ${y}`;
+    }
+
+
+    function formatThaiMonthYear(ym) {
+      if (!ym || ym.length < 7) return ym || '';
+      const [y, m] = ym.split('-');
+      const monthIdx = Math.max(0, Math.min(11, parseInt(m, 10) - 1));
+      return `${THAI_MONTHS_FULL[monthIdx]} ${y}`;
+    }
+
+
+    function formatThaiMonthShortYear(ym) {
+      if (!ym || ym.length < 7) return ym || '';
+      const [y, m] = ym.split('-');
+      const monthIdx = Math.max(0, Math.min(11, parseInt(m, 10) - 1));
+      return `${THAI_MONTHS_SHORT[monthIdx]} ${y.slice(2)}`;
+    }
+
+
+    function isDateInActivePeriod(dateStr) {
+      if (!dateStr) return false;
+      const d = dateStr.slice(0, 10);
+      if (state.periodMode === 'all') return true;
+      if (state.periodMode === 'month') return d.startsWith(state.selectedMonth);
+      if (state.periodMode === 'year') return d.startsWith(state.selectedYear);
+      if (state.periodMode === 'custom') {
+        if (state.customStart && d < state.customStart) return false;
+        if (state.customEnd && d > state.customEnd) return false;
+        return true;
+      }
+      return true;
+    }
+
+
+    function getActivePeriodBounds() {
+      const allDates = [
+        ...state.dailyCashFlow.map(d => d.date),
+        ...state.transactions.map(t => t.transaction_date)
+      ].filter(Boolean).sort();
+
+
+      const minAvailable = allDates[0] || '2026-01-01';
+      const maxAvailable = allDates[allDates.length - 1] || '2026-12-14';
+
+
+      if (state.periodMode === 'all') {
+        return { start: minAvailable, end: maxAvailable, label: 'ทั้งหมด' };
+      }
+      if (state.periodMode === 'month') {
+        const monthDates = allDates.filter(d => d.startsWith(state.selectedMonth));
+        const start = monthDates[0] || `${state.selectedMonth}-01`;
+        const end = monthDates[monthDates.length - 1] || `${state.selectedMonth}-31`;
+        return { start, end, label: formatThaiMonthYear(state.selectedMonth) };
+      }
+      if (state.periodMode === 'year') {
+        const yearDates = allDates.filter(d => d.startsWith(state.selectedYear));
+        const start = yearDates[0] || `${state.selectedYear}-01-01`;
+        const end = yearDates[yearDates.length - 1] || `${state.selectedYear}-12-31`;
+        const beYear = parseInt(state.selectedYear, 10) + 543;
+        return { start, end, label: `ปี {beYear})` };
+      }
+      return {
+        start: state.customStart || minAvailable,
+        end: state.customEnd || maxAvailable,
+        label: 'กำหนดเอง'
+      };
+    }
+
+
+    function getSpanInDays(startIso, endIso) {
+      if (!startIso || !endIso) return 365;
+      const s = new Date(startIso.slice(0, 10) + 'T00:00:00');
+      const e = new Date(endIso.slice(0, 10) + 'T00:00:00');
+      const diff = Math.round((e - s) / (1000 * 60 * 60 * 24));
+      return Math.max(1, diff + 1);
+    }
+
+
+    function populatePeriodDropdowns() {
+      const monthCounts = {};
+      const yearCounts = {};
+
+
+      // Count transactions per month and year
+      state.transactions.forEach(tx => {
+        if (!tx.transaction_date) return;
+        if (state.hideTransfers && tx.category === 'โอนระหว่างบัญชี') return;
+        const ym = tx.transaction_date.slice(0, 7);
+        const y = tx.transaction_date.slice(0, 4);
+        monthCounts[ym] = (monthCounts[ym] || 0) + 1;
+        yearCounts[y] = (yearCounts[y] || 0) + 1;
+      });
+
+
+      // Ensure all 12 months of 2026 from monthlyCashFlow/dailyCashFlow are present
+      state.monthlyCashFlow.forEach(m => {
+        if (!m.ym) return;
+        const y = m.ym.slice(0, 4);
+        if (!(m.ym in monthCounts)) monthCounts[m.ym] = 0;
+        if (!(y in yearCounts)) yearCounts[y] = 0;
+      });
+
+
+      state.dailyCashFlow.forEach(d => {
+        if (!d.date) return;
+        const ym = d.date.slice(0, 7);
+        const y = d.date.slice(0, 4);
+        if (!(ym in monthCounts)) monthCounts[ym] = 0;
+        if (!(y in yearCounts)) yearCounts[y] = 0;
+      });
+
+
+      const sortedMonths = Object.keys(monthCounts).sort((a, b) => b.localeCompare(a));
+      const sortedYears = Object.keys(yearCounts).sort((a, b) => b.localeCompare(a));
+
+
+      const monthSelect = document.getElementById('monthSelect');
+      if (monthSelect && sortedMonths.length > 0) {
+        if (!sortedMonths.includes(state.selectedMonth)) {
+          state.selectedMonth = sortedMonths[0];
+        }
+        monthSelect.innerHTML = sortedMonths.map(ym => {
+          const count = monthCounts[ym];
+          const suffix = count > 0 ? ` (${count.toLocaleString('th-TH')} รายการ)` : '';
+          return `<option value="${ym}">${formatThaiMonthYear(ym)}${suffix}</option>`;
+        }).join('');
+        monthSelect.value = state.selectedMonth;
+      }
+
+
+      const yearSelect = document.getElementById('yearSelect');
+      if (yearSelect && sortedYears.length > 0) {
+        if (!sortedYears.includes(state.selectedYear)) {
+          state.selectedYear = sortedYears[0];
+        }
+        yearSelect.innerHTML = sortedYears.map(y => {
+          const be = parseInt(y, 10) + 543;
+          const count = yearCounts[y];
+          const suffix = count > 0 ? ` (${count.toLocaleString('th-TH')} รายการ)` : '';
+          return `<option value="${y}">ปี ${y} / พ.ศ. ${be}${suffix}</option>`;
+        }).join('');
+        yearSelect.value = state.selectedYear;
+      }
+
+
+      // Sync min/max bounds on custom date inputs
+      const allDates = [
+        ...state.dailyCashFlow.map(d => d.date),
+        ...state.transactions.map(t => t.transaction_date)
+      ].filter(Boolean).sort();
+
+
+      if (allDates.length > 0) {
+        const startEl = document.getElementById('startDate');
+        const endEl = document.getElementById('endDate');
+        if (startEl && !startEl.value) {
+          state.customStart = allDates[0];
+          startEl.value = state.customStart;
+        }
+        if (endEl && !endEl.value) {
+          state.customEnd = allDates[allDates.length - 1];
+          endEl.value = state.customEnd;
+        }
+      }
+    }
+
+
+    function updateActiveRangeBadge() {
+      const bounds = getActivePeriodBounds();
+      const matchingTxCount = state.transactions.filter(tx => {
+        if (state.hideTransfers && tx.category === 'โอนระหว่างบัญชี') return false;
+        return isDateInActivePeriod(tx.transaction_date);
+      }).length;
+
+
+      const startFmt = formatThaiDateShort(bounds.start);
+      const endFmt = formatThaiDateShort(bounds.end);
+      const badgeEl = document.getElementById('activeRangeBadgeText');
+      if (badgeEl) {
+        badgeEl.textContent = `ช่วงข้อมูล: ${startFmt} – {matchingTxCount.toLocaleString('th-TH')} รายการ)`;
+      }
+    }
+
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const textEl = document.getElementById('toastMessage');
+      textEl.textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3600);
+    }
+
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      updateAllCharts();
+    }
+
+
+    // =========================================================================
+    // 4. SUPABASE PAGINATED LIVE REST SYNC (HANDLES 1,864+ ROWS)
+    // =========================================================================
+    async function fetchAllSupabaseTransactions(headers) {
+      const pageSize = 1000;
+      let offset = 0;
+      let allRows = [];
+
+
+      while (true) {
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/finance_transactions?select=*&order=transaction_date.desc,created_at.desc`,
+          {
+            headers: {
+              ...headers,
+              Range: `${offset}-${offset + pageSize - 1}`
+            }
+          }
+        );
+
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} while fetching finance_transactions (offset ${offset})`);
+        }
+
+
+        const batch = await res.json();
+        if (!Array.isArray(batch) || batch.length === 0) break;
+
+
+        allRows = allRows.concat(batch);
+        if (batch.length < pageSize) break;
+        offset += pageSize;
+      }
+
+
+      return allRows;
+    }
+
+
+    async function syncSupabaseData(manualTrigger = false) {
+      if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+        const statusEl = document.getElementById('syncStatusText');
+        if (statusEl) statusEl.textContent = 'กรุณาตั้งค่า Supabase Key';
+        if (manualTrigger) openFinanceCfgModal();
+        return;
+      }
+      const refreshIcon = document.getElementById('refreshIcon');
+      if (refreshIcon) refreshIcon.classList.add('animate-spin');
+
+
+      const headers = {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json'
+      };
+
+
+      try {
+        const [accRes, allTransactions] = await Promise.all([
+          fetch(`${SUPABASE_URL}/rest/v1/finance_accounts?select=*`, {
+            headers: {
+              ...headers,
+              Range: "0-999"
+            }
+          }),
+          fetchAllSupabaseTransactions(headers)
+        ]);
+
+
+        if (!accRes.ok) {
+          throw new Error(`HTTP ${accRes.status} while fetching finance_accounts`);
+        }
+
+
+        const accData = await accRes.json();
+
+
+        // Compute per-account balance strictly via t.account_id === acc.id AND t.transaction_date >= '2026-11-11'
+        if (Array.isArray(accData) && accData.length > 0) {
+          state.accounts = accData.map((acc) => {
+            let balance = Number(acc.starting_balance) || 0;
+            let incTotal = 0;
+            let expTotal = 0;
+
+
+            for (let i = 0; i < allTransactions.length; i++) {
+              const t = allTransactions[i];
+              if (!t.account_id || t.account_id !== acc.id) continue;
+
+
+              const txDate = (t.transaction_date || t.date || '').slice(0, 10);
+              if (!txDate || txDate < BALANCE_ANCHOR_DATE) continue;
+
+
+              const amt = Number(t.amount) || 0;
+              const txType = t.transaction_type || t.type;
+              if (txType === 'รายรับ') {
+                balance += amt;
+                incTotal += amt;
+              } else if (txType === 'รายจ่าย') {
+                balance -= amt;
+                expTotal += amt;
+              }
+            }
+
+
+            return {
+              id: acc.id,
+              account_name: (acc.account_name || acc.name || 'ไม่ระบุชื่อบัญชี').trim(),
+              account_type: acc.account_type || acc.type || 'บัญชีออมทรัพย์',
+              starting_balance: Number(acc.starting_balance) || 0,
+              total_income: Number(incTotal.toFixed(2)),
+              total_expense: Number(expTotal.toFixed(2)),
+              current_balance: Number(balance.toFixed(2))
+            };
+          });
+        }
+
+
+        if (Array.isArray(allTransactions) && allTransactions.length > 0) {
+          const accountMap = {};
+          state.accounts.forEach(a => { accountMap[a.id] = a.account_name; });
+
+
+          const normalizedTx = allTransactions.map(t => ({
+            transaction_date: (t.transaction_date || t.date || '').slice(0, 10),
+            title: t.item || t.title || t.description || t.payee || 'รายการธุรกรรม',
+            type: t.transaction_type || t.type || 'รายจ่าย',
+            category: t.category || 'รายจ่ายอื่นๆ',
+            account: (t.account_id && accountMap[t.account_id]) ? accountMap[t.account_id] : (t.account_name || 'ไม่ระบุบัญชี'),
+            notes: t.notes || '',
+            amount: Math.abs(Number(t.amount) || 0)
+          }));
+
+
+          state.transactions = normalizedTx;
+
+
+          // Rebuild categoryExpenses, dailyCashFlow, and monthlyCashFlow dynamically from live transactions
+          const catMap = {};
+          const dayMap = {};
+          const monthMap = {};
+
+
+          normalizedTx.forEach(tx => {
+            const d = tx.transaction_date;
+            if (!d) return;
+            const ym = d.slice(0, 7);
+            const isTransfer = tx.category === 'โอนระหว่างบัญชี';
+
+
+            if (!dayMap[d]) {
+              dayMap[d] = { date: d, inc: 0, exp: 0, transferExp: 0, transferInc: 0 };
+            }
+            if (!monthMap[ym]) {
+              monthMap[ym] = { ym, inc: 0, exp: 0, transferExp: 0, transferInc: 0 };
+            }
+
+
+            if (tx.type === 'รายรับ') {
+              if (isTransfer) {
+                dayMap[d].transferInc += tx.amount;
+                monthMap[ym].transferInc += tx.amount;
+              } else {
+                dayMap[d].inc += tx.amount;
+                monthMap[ym].inc += tx.amount;
+              }
+            } else if (tx.type === 'รายจ่าย') {
+              if (isTransfer) {
+                dayMap[d].transferExp += tx.amount;
+                monthMap[ym].transferExp += tx.amount;
+              } else {
+                dayMap[d].exp += tx.amount;
+                monthMap[ym].exp += tx.amount;
+              }
+
+
+              if (!catMap[tx.category]) {
+                catMap[tx.category] = {
+                  category: tx.category,
+                  amount: 0,
+                  isProject: tx.category === 'โซลาร์เซล' || tx.category === 'ปรับปรุงบ้าน',
+                  isTransfer
+                };
+              }
+              catMap[tx.category].amount += tx.amount;
+            }
+          });
+
+
+          if (Object.keys(catMap).length > 0) {
+            state.categoryExpenses = Object.values(catMap);
+          }
+          if (Object.keys(dayMap).length > 0) {
+            state.dailyCashFlow = Object.values(dayMap).sort((a, b) => a.date.localeCompare(b.date));
+          }
+          if (Object.keys(monthMap).length > 0) {
+            state.monthlyCashFlow = Object.values(monthMap).sort((a, b) => a.ym.localeCompare(b.ym));
+          }
+        }
+
+
+        state.isLiveSynced = true;
+        state.txPage = 1;
+        updateSyncBadge(true, state.transactions.length);
+        refreshDashboard();
+        if (manualTrigger) {
+          showToast(`ซิงก์ข้อมูลจาก Supabase สำเร็จ (${state.transactions.length.toLocaleString('th-TH')} รายการ)`);
+        }
+      } catch (err) {
+        state.isLiveSynced = false;
+        updateSyncBadge(false, state.transactions.length);
+        if (manualTrigger) {
+          showToast('ใช้ข้อมูล Snapshot · ไม่สามารถเชื่อมต่อ Supabase ได้');
+        }
+      } finally {
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+      }
+    }
+
+
+    function updateSyncBadge(isLive, rowCount = 1864) {
+      const badge = document.getElementById('syncBadge');
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncStatusText');
+
+
+      if (isLive) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+        text.textContent = `Live Synced · Supabase (${rowCount.toLocaleString('th-TH')} รายการ)`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        text.textContent = 'Snapshot ปี 2569 (1 ม.ค. – 14 ธ.ค. 2026)';
+      }
+    }
+
+
+    // =========================================================================
+    // 5. FILTER CONTROLS & EVENT HANDLERS
+    // =========================================================================
+    function setPeriodMode(mode) {
+      state.periodMode = mode;
+      state.txPage = 1;
+      document.querySelectorAll('.period-mode-btn').forEach(btn => {
+        const isActive = btn.dataset.mode === mode;
+        btn.className = isActive
+          ? 'period-mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+          : 'period-mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+      });
+
+
+      const monthWrap = document.getElementById('monthControlWrap');
+      const yearWrap = document.getElementById('yearControlWrap');
+      const customWrap = document.getElementById('customControlWrap');
+
+
+      monthWrap.classList.toggle('hidden', mode !== 'month');
+      monthWrap.classList.toggle('inline-flex', mode === 'month');
+
+
+      yearWrap.classList.toggle('hidden', mode !== 'year');
+      yearWrap.classList.toggle('inline-flex', mode === 'year');
+
+
+      customWrap.classList.toggle('hidden', mode !== 'custom');
+      customWrap.classList.toggle('inline-flex', mode === 'custom');
+
+
+      refreshDashboard();
+    }
+
+
+    function onSubPeriodChange() {
+      const monthSelect = document.getElementById('monthSelect');
+      const yearSelect = document.getElementById('yearSelect');
+      if (monthSelect) state.selectedMonth = monthSelect.value;
+      if (yearSelect) state.selectedYear = yearSelect.value;
+      state.txPage = 1;
+      refreshDashboard();
+    }
+
+
+    function onCustomDateChange() {
+      const startVal = document.getElementById('startDate').value;
+      const endVal = document.getElementById('endDate').value;
+      if (startVal) state.customStart = startVal;
+      if (endVal) state.customEnd = endVal;
+      state.txPage = 1;
+      refreshDashboard();
+    }
+
+
+    function applyQuickPreset(preset) {
+      const allDates = [
+        ...state.dailyCashFlow.map(d => d.date),
+        ...state.transactions.map(t => t.transaction_date)
+      ].filter(Boolean).sort();
+      const earliestDateStr = allDates[0] || '2026-01-01';
+      const latestDateStr = allDates[allDates.length - 1] || '2026-12-14';
+      const latestDate = new Date(latestDateStr + 'T00:00:00');
+
+
+      let startStr = earliestDateStr;
+      let endStr = latestDateStr;
+
+
+      if (preset === '7d') {
+        const s = new Date(latestDate);
+        s.setDate(latestDate.getDate() - 6);
+        startStr = s.toISOString().slice(0, 10);
+      } else if (preset === '30d') {
+        const s = new Date(latestDate);
+        s.setDate(latestDate.getDate() - 29);
+        startStr = s.toISOString().slice(0, 10);
+      } else if (preset === 'thisMonth') {
+        startStr = `${latestDateStr.slice(0, 7)}-01`;
+      } else if (preset === 'q4') {
+        startStr = '2026-10-01';
+        endStr = '2026-12-31';
+      } else if (preset === 'full2026') {
+        startStr = '2026-01-01';
+        endStr = '2026-12-31';
+      }
+
+
+      state.customStart = startStr;
+      state.customEnd = endStr;
+      state.txPage = 1;
+
+
+      document.getElementById('startDate').value = state.customStart;
+      document.getElementById('endDate').value = state.customEnd;
+      refreshDashboard();
+    }
+
+
+    function resetPeriodFilter() {
+      const allDates = [
+        ...state.dailyCashFlow.map(d => d.date),
+        ...state.transactions.map(t => t.transaction_date)
+      ].filter(Boolean).sort();
+      state.customStart = allDates[0] || '2026-01-01';
+      state.customEnd = allDates[allDates.length - 1] || '2026-12-14';
+      document.getElementById('startDate').value = state.customStart;
+      document.getElementById('endDate').value = state.customEnd;
+      setPeriodMode('all');
+    }
+
+
+    function onToggleTransfers() {
+      state.hideTransfers = document.getElementById('hideTransfersToggle').checked;
+      state.txPage = 1;
+      refreshDashboard();
+    }
+
+
+    function setExpenseViewMode(mode) {
+      state.expenseViewMode = mode;
+      const allBtn = document.getElementById('expViewAllBtn');
+      const dailyBtn = document.getElementById('expViewDailyBtn');
+
+
+      if (mode === 'all') {
+        allBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs';
+        dailyBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+      } else {
+        dailyBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs';
+        allBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+      }
+      renderCategoryChartAndList();
+    }
+
+
+    // =========================================================================
+    // 6. KPI CALCULATIONS & RENDERING
+    // =========================================================================
+    function renderKPIs() {
+      let totalAssets = 0;
+      let totalLiabilities = 0;
+      let pvdAndInvest = 0;
+      let cashDeposits = 0;
+      let mortgageTotal = 0;
+      let creditCardTotal = 0;
+
+
+      state.accounts.forEach(acc => {
+        const bal = Number(acc.current_balance) || 0;
+        const isLiabilityType = acc.account_type === 'บัตรเครดิต' || acc.account_type === 'หนี้ผ่อนบ้าน';
+
+
+        if (!isLiabilityType && bal >= 0) {
+          totalAssets += bal;
+          if (acc.account_type === 'การลงทุน / PVD') pvdAndInvest += bal;
+          else cashDeposits += bal;
+        } else {
+          totalLiabilities += bal;
+          if (acc.account_type === 'หนี้ผ่อนบ้าน') mortgageTotal += Math.abs(bal);
+          else creditCardTotal += Math.abs(bal);
+        }
+      });
+
+
+      const netWorth = totalAssets - Math.abs(totalLiabilities);
+      const investPct = totalAssets > 0 ? ((pvdAndInvest / totalAssets) * 100).toFixed(1) : '0.0';
+      const cashPct = totalAssets > 0 ? ((cashDeposits / totalAssets) * 100).toFixed(1) : '0.0';
+      const assetDebtRatio = Math.abs(totalLiabilities) > 0
+        ? (totalAssets / Math.abs(totalLiabilities)).toFixed(1)
+        : '∞';
+
+
+      document.getElementById('kpiNetWorth').textContent = fmtTHB(netWorth);
+      document.getElementById('kpiAssetDebtRatio').textContent = `อัตราส่วนสินทรัพย์/หนี้ ${assetDebtRatio}x`;
+      document.getElementById('kpiTotalAssets').textContent = fmtTHB(totalAssets);
+      document.getElementById('kpiInvestPct').textContent = `${investPct}%`;
+      document.getElementById('kpiCashPct').textContent = `${cashPct}%`;
+      document.getElementById('kpiTotalLiabilities').textContent = fmtTHB(totalLiabilities);
+      document.getElementById('kpiMortgageVal').textContent = `${fmtCompactTHB(mortgageTotal)} ฿`;
+      document.getElementById('kpiCardVal').textContent = `${fmtCompactTHB(creditCardTotal)} ฿`;
+
+
+      // Period Cash Flow Totals filtered by active date bounds
+      let periodIncome = 0;
+      let periodExpense = 0;
+      let periodTransferAmount = 0;
+
+
+      if (!state.isLiveSynced && (state.periodMode === 'all' || state.periodMode === 'month' || state.periodMode === 'year')) {
+        state.monthlyCashFlow
+          .filter(m => {
+            if (state.periodMode === 'month') return m.ym === state.selectedMonth;
+            if (state.periodMode === 'year') return m.ym.startsWith(state.selectedYear);
+            return true;
+          })
+          .forEach(m => {
+            periodIncome += m.inc;
+            periodExpense += m.exp;
+            periodTransferAmount += (m.transferExp || 0);
+            if (!state.hideTransfers) {
+              periodIncome += (m.transferInc || 0);
+              periodExpense += (m.transferExp || 0);
+            }
+          });
+      } else {
+        const filteredDays = state.dailyCashFlow.filter(d => isDateInActivePeriod(d.date));
+        filteredDays.forEach(d => {
+          periodIncome += d.inc;
+          periodExpense += d.exp;
+          periodTransferAmount += (d.transferExp || 0);
+          if (!state.hideTransfers) {
+            periodIncome += (d.transferInc || 0);
+            periodExpense += (d.transferExp || 0);
+          }
+        });
+      }
+
+
+      const netCashFlow = periodIncome - periodExpense;
+      const bounds = getActivePeriodBounds();
+      const prefixLabel = state.hideTransfers ? 'รายจ่ายจริง' : 'รายจ่ายรวมโอน';
+
+
+      document.getElementById('kpiExpenseLabel').textContent = `{bounds.label})`;
+      document.getElementById('kpiRealExpense').textContent = fmtTHB(periodExpense);
+      document.getElementById('kpiRealIncome').textContent = `${fmtTHB(periodIncome)} ฿`;
+      document.getElementById('transferAmountBadge').textContent = `(${fmtCompactTHB(periodTransferAmount)} ฿)`;
+
+
+      const cfBadge = document.getElementById('kpiNetCashFlowBadge');
+      const sign = netCashFlow >= 0 ? '+' : '';
+      cfBadge.textContent = `สุทธิ ${sign}${fmtCompactTHB(netCashFlow)} ฿`;
+      cfBadge.className = netCashFlow >= 0
+        ? 'inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-medium tabular-nums shrink-0'
+        : 'inline-flex items-center px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-medium tabular-nums shrink-0';
+    }
+
+
+    // =========================================================================
+    // 7. CHARTS RENDERING (Chart.js)
+    // =========================================================================
+    function isDarkMode() {
+      return document.documentElement.classList.contains('dark');
+    }
+
+
+    function renderAssetDonutChart() {
+      let pvdVal = 0;
+      let thaiStockVal = 0;
+      let mutualFundsVal = 0;
+      let bankDepositsVal = 0;
+
+
+      state.accounts.forEach(acc => {
+        const bal = Number(acc.current_balance) || 0;
+        if (bal <= 0) return;
+        if (acc.account_name.includes('Provident Fund')) {
+          pvdVal += bal;
+        } else if (acc.account_name.includes('Finansia')) {
+          thaiStockVal += bal;
+        } else if (acc.account_type === 'การลงทุน / PVD') {
+          mutualFundsVal += bal;
+        } else if (acc.account_type === 'บัญชีออมทรัพย์') {
+          bankDepositsVal += bal;
+        }
+      });
+
+
+      const totalAssets = pvdVal + thaiStockVal + mutualFundsVal + bankDepositsVal;
+      document.getElementById('donutCenterTotal').textContent = `${fmtCompactTHB(totalAssets)} ฿`;
+      const millionBadge = document.getElementById('assetMillionBadge');
+      if (millionBadge) {
+        millionBadge.textContent = `${(totalAssets / 1000000).toFixed(2)} ลบ.`;
+      }
+
+
+      const groups = [
+        { label: 'กองทุนสำรองเลี้ยงชีพ (PVD)', value: pvdVal, color: '#3B82F6' },
+        { label: 'พอร์ตหุ้นไทย', value: thaiStockVal, color: '#6366F1' },
+        { label: 'กองทุนรวม (RMF / SSF)', value: mutualFundsVal, color: '#0EA5E9' },
+        { label: 'เงินฝากธนาคาร (SCB / BBL)', value: bankDepositsVal, color: '#10B981' }
+      ];
+
+
+      const legendEl = document.getElementById('assetLegendList');
+      legendEl.innerHTML = groups.map(g => {
+        const pct = totalAssets > 0 ? ((g.value / totalAssets) * 100).toFixed(1) : '0.0';
+        return `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${g.color}"></span>
+              <span class="text-slate-700 dark:text-slate-300 truncate">${g.label}</span>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0 tabular-nums">
+              <span class="font-semibold text-slate-900 dark:text-white">${fmtTHB(g.value)} ฿</span>
+              <span class="w-11 text-right text-slate-500 dark:text-slate-400 font-medium">${pct}%</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+
+      const ctx = document.getElementById('assetDonutChart').getContext('2d');
+      if (state.charts.assetDonut) state.charts.assetDonut.destroy();
+
+
+      state.charts.assetDonut = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: groups.map(g => g.label),
+          datasets: [{
+            data: groups.map(g => g.value),
+            backgroundColor: groups.map(g => g.color),
+            borderColor: isDarkMode() ? '#0F172A' : '#FFFFFF',
+            borderWidth: 3,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '70%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (context) => {
+                  const val = context.parsed || 0;
+                  const pct = totalAssets > 0 ? ((val / totalAssets) * 100).toFixed(1) : '0.0';
+                  return ` ${context.label}: ${fmtTHB(val)} บาท (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+
+    function renderDailyCashFlowChart() {
+      const bounds = getActivePeriodBounds();
+      const spanDays = getSpanInDays(bounds.start, bounds.end);
+      const useMonthlyGranularity = state.periodMode === 'all' || state.periodMode === 'year' || spanDays > 45;
+
+
+      const titleEl = document.getElementById('cashFlowChartTitle');
+      const subtitleEl = document.getElementById('cashFlowChartSubtitle');
+      const footerEl = document.getElementById('cashFlowInsightFooter');
+
+
+      let labels = [];
+      let incomeSeries = [];
+      let expenseSeries = [];
+
+
+      if (useMonthlyGranularity) {
+        if (titleEl) titleEl.textContent = `กระแสเงินสดรายรับ–รายจ่ายรายเดือน (${bounds.label})`;
+        if (subtitleEl) subtitleEl.textContent = 'เปรียบเทียบรายรับ (เขียว) และรายจ่ายจริงรายเดือน (แดง) · หน่วย: บาท (THB)';
+
+
+        if (!state.isLiveSynced) {
+          const filteredMonths = state.monthlyCashFlow.filter(m => {
+            if (state.periodMode === 'year') return m.ym.startsWith(state.selectedYear);
+            if (state.periodMode === 'custom') {
+              const startYm = (state.customStart || '2026-01-01').slice(0, 7);
+              const endYm = (state.customEnd || '2026-12-31').slice(0, 7);
+              return m.ym >= startYm && m.ym <= endYm;
+            }
+            return true;
+          });
+          labels = filteredMonths.map(m => formatThaiMonthShortYear(m.ym));
+          incomeSeries = filteredMonths.map(m => m.inc + (state.hideTransfers ? 0 : (m.transferInc || 0)));
+          expenseSeries = filteredMonths.map(m => m.exp + (state.hideTransfers ? 0 : (m.transferExp || 0)));
+        } else {
+          const filteredDays = state.dailyCashFlow.filter(d => isDateInActivePeriod(d.date));
+          const monthlyAgg = {};
+          filteredDays.forEach(d => {
+            const ym = d.date.slice(0, 7);
+            if (!monthlyAgg[ym]) monthlyAgg[ym] = { inc: 0, exp: 0 };
+            monthlyAgg[ym].inc += d.inc + (state.hideTransfers ? 0 : (d.transferInc || 0));
+            monthlyAgg[ym].exp += d.exp + (state.hideTransfers ? 0 : (d.transferExp || 0));
+          });
+
+
+          const sortedYm = Object.keys(monthlyAgg).sort();
+          labels = sortedYm.map(ym => formatThaiMonthShortYear(ym));
+          incomeSeries = sortedYm.map(ym => monthlyAgg[ym].inc);
+          expenseSeries = sortedYm.map(ym => monthlyAgg[ym].exp);
+        }
+      } else {
+        if (titleEl) titleEl.textContent = `กระแสเงินสดรายรับ–รายจ่ายรายวัน (${bounds.label})`;
+        if (subtitleEl) subtitleEl.textContent = 'เปรียบเทียบรายรับ (เขียว) และรายจ่ายจริงรายวัน (แดง) · หน่วย: บาท (THB)';
+
+
+        const filteredDays = state.dailyCashFlow.filter(d => isDateInActivePeriod(d.date));
+        labels = filteredDays.map(d => {
+          const [, m, day] = d.date.split('-');
+          const mIdx = Math.max(0, Math.min(11, parseInt(m, 10) - 1));
+          return `${parseInt(day, 10)} ${THAI_MONTHS_SHORT[mIdx]}`;
+        });
+        incomeSeries = filteredDays.map(d => d.inc + (state.hideTransfers ? 0 : (d.transferInc || 0)));
+        expenseSeries = filteredDays.map(d => d.exp + (state.hideTransfers ? 0 : (d.transferExp || 0)));
+      }
+
+
+      if (footerEl) {
+        if (labels.length === 0) {
+          footerEl.innerHTML = `<span>ไม่มีข้อมูลกระแสเงินสดในช่วงเวลาที่เลือก</span>`;
+        } else {
+          let maxExpVal = -1;
+          let maxExpLabel = '-';
+          let maxIncVal = -1;
+          let maxIncLabel = '-';
+
+
+          labels.forEach((lbl, idx) => {
+            if (expenseSeries[idx] > maxExpVal) {
+              maxExpVal = expenseSeries[idx];
+              maxExpLabel = lbl;
+            }
+            if (incomeSeries[idx] > maxIncVal) {
+              maxIncVal = incomeSeries[idx];
+              maxIncLabel = lbl;
+            }
+          });
+
+
+          footerEl.innerHTML = `
+            <span>จุดสูงสุดรายจ่ายในช่วงที่เลือก: <strong class="text-rose-600 dark:text-rose-400">{fmtTHB(maxExpVal)} ฿)</strong></span>
+            <span>จุดสูงสุดรายรับในช่วงที่เลือก: <strong class="text-emerald-600 dark:text-emerald-400">{fmtTHB(maxIncVal)} ฿)</strong></span>
+          `;
+        }
+      }
+
+
+      const gridColor = isDarkMode() ? 'rgba(148, 163, 184, 0.12)' : 'rgba(226, 232, 240, 0.8)';
+      const tickColor = isDarkMode() ? '#94A3B8' : '#64748B';
+
+
+      const ctx = document.getElementById('dailyCashFlowChart').getContext('2d');
+      if (state.charts.dailyCashFlow) state.charts.dailyCashFlow.destroy();
+
+
+      state.charts.dailyCashFlow = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'รายรับ (บาท)',
+              data: incomeSeries,
+              backgroundColor: '#10B981',
+              borderRadius: 4,
+              barPercentage: 0.75,
+              categoryPercentage: 0.8
+            },
+            {
+              label: 'รายจ่าย (บาท)',
+              data: expenseSeries,
+              backgroundColor: '#EF4444',
+              borderRadius: 4,
+              barPercentage: 0.75,
+              categoryPercentage: 0.8
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.dataset.label}: ${fmtTHB(ctx.parsed.y)} บาท`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: tickColor, font: { size: 11 }, maxRotation: 45 }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: gridColor },
+              ticks: {
+                color: tickColor,
+                font: { size: 11 },
+                callback: (val) => `${(val / 1000).toLocaleString('th-TH')}k ฿`
+              },
+              title: {
+                display: true,
+                text: 'จำนวนเงิน (บาท / THB)',
+                color: tickColor,
+                font: { size: 11, weight: '500' }
+              }
+            }
+          }
+        }
+      });
+    }
+
+
+    function renderCategoryChartAndList() {
+      const catTotals = {};
+      const matchingTx = state.transactions.filter(tx => {
+        if (tx.type !== 'รายจ่าย') return false;
+        if (!isDateInActivePeriod(tx.transaction_date)) return false;
+        if (state.hideTransfers && tx.category === 'โอนระหว่างบัญชี') return false;
+        const isProject = tx.category === 'โซลาร์เซล' || tx.category === 'ปรับปรุงบ้าน';
+        if (state.expenseViewMode === 'daily' && isProject) return false;
+        return true;
+      });
+
+
+      matchingTx.forEach(tx => {
+        catTotals[tx.category] = (catTotals[tx.category] || 0) + (Number(tx.amount) || 0);
+      });
+
+
+      let items = Object.entries(catTotals).map(([category, amount]) => ({
+        category,
+        amount,
+        isProject: category === 'โซลาร์เซล' || category === 'ปรับปรุงบ้าน',
+        isTransfer: category === 'โอนระหว่างบัญชี'
+      }));
+
+
+      if (!state.isLiveSynced && (state.periodMode === 'all' || state.periodMode === 'year')) {
+        items = state.categoryExpenses
+          .filter(c => !(state.hideTransfers && c.isTransfer))
+          .filter(c => !(state.expenseViewMode === 'daily' && c.isProject))
+          .map(c => ({ ...c }));
+      }
+
+
+      items = items
+        .filter(c => c.amount > 0)
+        .sort((a, b) => b.amount - a.amount);
+
+
+      const totalDisplayed = items.reduce((sum, item) => sum + item.amount, 0);
+      document.getElementById('catPanelTotalBadge').textContent = `${fmtTHB(totalDisplayed)} ฿`;
+
+
+      const listEl = document.getElementById('categoryHighlightList');
+      if (items.length === 0) {
+        listEl.innerHTML = `<p class="text-slate-400 text-center py-6">ไม่มีรายการรายจ่ายในช่วงเวลาที่เลือก</p>`;
+      } else {
+        listEl.innerHTML = items.map((item, idx) => {
+          const pct = totalDisplayed > 0 ? ((item.amount / totalDisplayed) * 100).toFixed(1) : '0.0';
+          const badgeColor = item.isTransfer
+            ? 'text-slate-500 dark:text-slate-400'
+            : (item.isProject ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400');
+
+
+          return `
+            <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-200/50 dark:border-slate-700/50 last:border-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-4 text-[11px] font-semibold text-slate-400 tabular-nums">${idx + 1}.</span>
+                <span class="text-slate-700 dark:text-slate-200 font-medium truncate">${item.category}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0 tabular-nums">
+                <span class="font-semibold {fmtTHB(item.amount)} ฿</span>
+                <span class="w-10 text-right text-[11px] text-slate-400">${pct}%</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+
+      const topChartItems = items.slice(0, 10);
+      const gridColor = isDarkMode() ? 'rgba(148, 163, 184, 0.12)' : 'rgba(226, 232, 240, 0.8)';
+      const tickColor = isDarkMode() ? '#94A3B8' : '#475569';
+
+
+      const ctx = document.getElementById('categoryBarChart').getContext('2d');
+      if (state.charts.categoryBar) state.charts.categoryBar.destroy();
+
+
+      state.charts.categoryBar = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: topChartItems.map(i => i.category),
+          datasets: [{
+            label: 'รายจ่าย (บาท)',
+            data: topChartItems.map(i => i.amount),
+            backgroundColor: topChartItems.map(i => {
+              if (i.isTransfer) return '#64748B';
+              if (i.isProject) return '#3B82F6';
+              return '#EF4444';
+            }),
+            borderRadius: 6,
+            barThickness: 18
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const val = ctx.parsed.x || 0;
+                  const pct = totalDisplayed > 0 ? ((val / totalDisplayed) * 100).toFixed(1) : '0.0';
+                  return ` ${fmtTHB(val)} บาท (${pct}%)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: gridColor },
+              ticks: {
+                color: tickColor,
+                font: { size: 11 },
+                callback: (val) => `${val.toLocaleString('th-TH')} ฿`
+              },
+              title: {
+                display: true,
+                text: 'ยอดรายจ่ายสะสม (บาท / THB)',
+                color: tickColor,
+                font: { size: 11, weight: '500' }
+              }
+            },
+            y: {
+              grid: { display: false },
+              ticks: {
+                color: tickColor,
+                font: { size: 11, weight: '500' }
+              }
+            }
+          }
+        }
+      });
+    }
+
+
+    function updateAllCharts() {
+      renderAssetDonutChart();
+      renderDailyCashFlowChart();
+      renderCategoryChartAndList();
+    }
+
+
+    // =========================================================================
+    // 8. TABLES RENDERING (ACCOUNTS & PAGINATED TRANSACTIONS) & CSV EXPORT
+    // =========================================================================
+    function renderAccountsTable() {
+      const tbody = document.getElementById('accountsTableBody');
+
+
+      const assets = state.accounts.filter(a => a.account_type !== 'บัตรเครดิต' && a.account_type !== 'หนี้ผ่อนบ้าน');
+      const liabilities = state.accounts.filter(a => a.account_type === 'บัตรเครดิต' || a.account_type === 'หนี้ผ่อนบ้าน');
+
+
+      const assetSum = assets.reduce((s, a) => s + (Number(a.current_balance) || 0), 0);
+      const liabilitySum = liabilities.reduce((s, a) => s + (Number(a.current_balance) || 0), 0);
+
+
+      let html = `
+        <tr class="bg-emerald-50/70 dark:bg-emerald-950/30">
+          <td colspan="2" class="py-2 px-4 font-bold text-emerald-800 dark:text-emerald-300">
+            สินทรัพย์ (Assets · ${assets.length} บัญชี)
+          </td>
+          <td class="py-2 px-4 font-bold text-right text-emerald-700 dark:text-emerald-300 tabular-nums">
+            ${fmtTHB(assetSum)}
+          </td>
+        </tr>
+      `;
+
+
+      assets.forEach(acc => {
+        const isInvest = acc.account_type === 'การลงทุน / PVD';
+        const pillClass = isInvest
+          ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
+          : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300';
+        const startBal = Number(acc.starting_balance) || 0;
+        const currentBal = Number(acc.current_balance) || 0;
+
+
+        html += `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+            <td class="py-2.5 px-4">
+              <div class="font-medium text-slate-800 dark:text-slate-100">${acc.account_name}</div>
+              <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium {acc.account_type}</span>
+            </td>
+            <td class="py-2.5 px-3 text-right text-slate-400 tabular-nums">${fmtTHB(startBal)}</td>
+            <td class="py-2.5 px-4 text-right font-semibold text-slate-900 dark:text-white tabular-nums">${fmtTHB(currentBal)}</td>
+          </tr>
+        `;
+      });
+
+
+      html += `
+        <tr class="bg-rose-50/70 dark:bg-rose-950/30">
+          <td colspan="2" class="py-2 px-4 font-bold text-rose-800 dark:text-rose-300">
+            หนี้สิน (Liabilities · ${liabilities.length} บัญชี)
+          </td>
+          <td class="py-2 px-4 font-bold text-right text-rose-700 dark:text-rose-300 tabular-nums">
+            ${fmtTHB(liabilitySum)}
+          </td>
+        </tr>
+      `;
+
+
+      liabilities.forEach(acc => {
+        const startBal = Number(acc.starting_balance) || 0;
+        const bal = Number(acc.current_balance) || 0;
+        html += `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+            <td class="py-2.5 px-4">
+              <div class="font-medium text-slate-800 dark:text-slate-100">${acc.account_name}</div>
+              <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">${acc.account_type}</span>
+            </td>
+            <td class="py-2.5 px-3 text-right text-slate-400 tabular-nums">${fmtTHB(startBal)}</td>
+            <td class="py-2.5 px-4 text-right font-semibold {fmtTHB(bal)}</td>
+          </tr>
+        `;
+      });
+
+
+      tbody.innerHTML = html;
+    }
+
+
+    function populateTransactionFilters() {
+      const catSelect = document.getElementById('txCategoryFilter');
+      const accSelect = document.getElementById('txAccountFilter');
+
+
+      const prevCat = catSelect.value;
+      const prevAcc = accSelect.value;
+
+
+      const categories = [...new Set(state.transactions.map(t => t.category))].sort();
+      const accounts = [...new Set(state.transactions.map(t => t.account))].sort();
+
+
+      catSelect.innerHTML = `<option value="ALL">ทุกหมวดหมู่ (${categories.length})</option>` +
+        categories.map(c => `<option value="${c}">${c}</option>`).join('');
+
+
+      accSelect.innerHTML = `<option value="ALL">ทุกบัญชี (${accounts.length})</option>` +
+        accounts.map(a => `<option value="${a}">${a}</option>`).join('');
+
+
+      if ([...catSelect.options].some(o => o.value === prevCat)) catSelect.value = prevCat;
+      if ([...accSelect.options].some(o => o.value === prevAcc)) accSelect.value = prevAcc;
+    }
+
+
+    function onTxFilterChange() {
+      state.txPage = 1;
+      renderTransactionsTable();
+    }
+
+
+    function changeTxPage(delta) {
+      state.txPage = Math.max(1, state.txPage + delta);
+      renderTransactionsTable();
+    }
+
+
+    function getFilteredTransactions() {
+      const search = (document.getElementById('txSearchInput').value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('txTypeFilter').value;
+      const cat = document.getElementById('txCategoryFilter').value;
+      const acc = document.getElementById('txAccountFilter').value;
+
+
+      return state.transactions.filter(tx => {
+        const isTransfer = tx.category === 'โอนระหว่างบัญชี';
+        if (state.hideTransfers && isTransfer && typeFilter !== 'โอนระหว่างบัญชี') return false;
+        if (!isDateInActivePeriod(tx.transaction_date)) return false;
+
+
+        if (typeFilter === 'โอนระหว่างบัญชี') {
+          if (!isTransfer) return false;
+        } else if (typeFilter !== 'ALL') {
+          if (tx.type !== typeFilter) return false;
+        }
+
+
+        if (cat !== 'ALL' && tx.category !== cat) return false;
+        if (acc !== 'ALL' && tx.account !== acc) return false;
+        if (search) {
+          const hay = `${tx.title} ${tx.notes || ''} ${tx.category} ${tx.account} ${tx.amount} ${tx.transaction_date}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+    }
+
+
+    function renderTransactionsTable() {
+      const tbody = document.getElementById('transactionsTableBody');
+      const filtered = getFilteredTransactions();
+      const totalRows = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalRows / state.txPageSize));
+      if (state.txPage > totalPages) state.txPage = totalPages;
+
+
+      const prevBtn = document.getElementById('txPrevPageBtn');
+      const nextBtn = document.getElementById('txNextPageBtn');
+      const pageInd = document.getElementById('txPageIndicator');
+
+
+      if (prevBtn) prevBtn.disabled = state.txPage <= 1;
+      if (nextBtn) nextBtn.disabled = state.txPage >= totalPages;
+      if (pageInd) pageInd.textContent = `หน้า ${state.txPage} / ${totalPages.toLocaleString('th-TH')}`;
+
+
+      if (totalRows === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-10 px-4 text-center text-slate-400">
+              ไม่พบรายการธุรกรรมที่ตรงกับเงื่อนไขการค้นหา
+            </td>
+          </tr>
+        `;
+        document.getElementById('txCountSummary').textContent = 'พบ 0 รายการ';
+        document.getElementById('txFilteredTotal').textContent = '';
+        return;
+      }
+
+
+      // Compute net sum across all filtered rows
+      let netSum = 0;
+      for (let i = 0; i < totalRows; i++) {
+        const tx = filtered[i];
+        if (tx.category !== 'โอนระหว่างบัญชี') {
+          netSum += tx.type === 'รายรับ' ? tx.amount : -tx.amount;
+        }
+      }
+
+
+      const startIdx = (state.txPage - 1) * state.txPageSize;
+      const endIdx = Math.min(totalRows, startIdx + state.txPageSize);
+      const pageItems = filtered.slice(startIdx, endIdx);
+
+
+      tbody.innerHTML = pageItems.map(tx => {
+        const isIncome = tx.type === 'รายรับ';
+        const isTransfer = tx.category === 'โอนระหว่างบัญชี';
+        const isHighlighted3995 = Math.abs(tx.amount - 3995) < 0.01;
+
+
+        const amountClass = isTransfer
+          ? 'text-slate-500 dark:text-slate-400'
+          : (isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400');
+
+
+        const badgeClass = isTransfer
+          ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+          : (tx.category === 'อาหารและเครื่องดื่ม'
+            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60'
+            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300');
+
+
+        const noteTooltip = tx.notes ? ` · ${tx.notes}` : '';
+
+
+        return `
+          <tr class="hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition ${isHighlighted3995 ? 'bg-emerald-50/40 dark:bg-emerald-950/20' : ''}">
+            <td class="py-2.5 px-4 whitespace-nowrap text-slate-500 dark:text-slate-400 tabular-nums">${tx.transaction_date}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-100 max-w-[230px] truncate" title="{noteTooltip}">
+              ${tx.title}
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-medium {tx.category}</span>
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-slate-500 dark:text-slate-400 max-w-[140px] truncate" title="${tx.account}">
+              ${tx.account.split(' (')[0]}
+            </td>
+            <td class="py-2.5 px-4 whitespace-nowrap text-right font-semibold tabular-nums ${amountClass}">
+              {fmtTHB(tx.amount)}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+
+      document.getElementById('txCountSummary').textContent = `แสดง {endIdx.toLocaleString('th-TH')} จาก ${totalRows.toLocaleString('th-TH')} รายการ`;
+      document.getElementById('txFilteredTotal').textContent = `ผลรวมสุทธิ: ${netSum >= 0 ? '+' : ''}${fmtTHB(netSum)} ฿`;
+    }
+
+
+    function exportTransactionsCSV() {
+      const rows = getFilteredTransactions();
+      if (rows.length === 0) {
+        showToast('ไม่มีข้อมูลรายการสำหรับส่งออก CSV');
+        return;
+      }
+
+
+      const headers = ['Date', 'Title', 'Type', 'Category', 'Account', 'Notes', 'Amount_THB'];
+      const csvLines = [
+        headers.join(','),
+        ...rows.map(r => [
+          r.transaction_date,
+          `"${(r.title || '').replace(/"/g, '""')}"`,
+          r.type,
+          `"${(r.category || '').replace(/"/g, '""')}"`,
+          `"${(r.account || '').replace(/"/g, '""')}"`,
+          `"${(r.notes || '').replace(/"/g, '""')}"`,
+          r.type === 'รายรับ' ? r.amount.toFixed(2) : (-r.amount).toFixed(2)
+        ].join(','))
+      ];
+
+
+      const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ekkarat_finance_transactions_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`ส่งออกไฟล์ CSV จำนวน ${rows.length.toLocaleString('th-TH')} รายการเรียบร้อยแล้ว`);
+    }
+
+
+    // =========================================================================
+    // 9. MASTER REFRESH & INITIALIZATION
+    // =========================================================================
+    function refreshDashboard() {
+      populatePeriodDropdowns();
+      updateActiveRangeBadge();
+      renderKPIs();
+      updateAllCharts();
+      renderAccountsTable();
+      populateTransactionFilters();
+      renderTransactionsTable();
+    }
+
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      refreshDashboard();
+      syncSupabaseData(false);
+    });
+  </script>
+
+  <!-- Supabase Config Modal (Approach A: stored in localStorage only) -->
+  <div id="financeCfgModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <h2 class="text-base font-bold text-slate-900 dark:text-white mb-1">ตั้งค่า Supabase (เก็บใน localStorage)</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">ไม่มี API Key หรือข้อมูลการเงินถูกเก็บไว้ใน GitHub repository นี้</p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Supabase URL</label>
+          <input id="finSbUrl" type="url" placeholder="https://<project-ref>.supabase.co" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Supabase Anon / Publishable Key</label>
+          <input id="finSbKey" type="password" placeholder="sb_publishable_... หรือ anon key" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-5">
+        <button type="button" onclick="closeFinanceCfgModal()" class="px-3.5 py-2 rounded-xl text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300">ยกเลิก</button>
+        <button type="button" onclick="saveFinanceCfgModal()" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700">บันทึก &amp; ซิงก์</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    function openFinanceCfgModal() {
+      document.getElementById('finSbUrl').value = SUPABASE_URL || DEFAULT_SUPABASE_URL;
+      document.getElementById('finSbKey').value = SUPABASE_ANON_KEY || '';
+      document.getElementById('financeCfgModal').classList.remove('hidden');
+    }
+    function closeFinanceCfgModal() {
+      document.getElementById('financeCfgModal').classList.add('hidden');
+    }
+    function saveFinanceCfgModal() {
+      const url = document.getElementById('finSbUrl').value.trim().replace(/\/+$/, '');
+      const key = document.getElementById('finSbKey').value.trim();
+      financeCfg = { url: url || DEFAULT_SUPABASE_URL, key };
+      SUPABASE_URL = financeCfg.url;
+      SUPABASE_ANON_KEY = financeCfg.key;
+      saveFinanceCfg(financeCfg);
+      closeFinanceCfgModal();
+      syncSupabaseData(true);
+    }
+  </script>
+</body>
+</html>
